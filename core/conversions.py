@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
 import pint
+
+SPEC_DECIMAL_PLACES = 3
+_SPEC_QUANTUM = Decimal("0.001")
 
 ureg = pint.UnitRegistry(autoconvert_offset_to_baseunit=True)
 
@@ -70,6 +74,16 @@ def _token(value: str) -> str:
     return " ".join(value.strip().lower().replace("³", "3").replace("²", "2").split())
 
 
+def round_numeric_spec(value: Any) -> Any:
+    """Round written numeric specs to at most three decimal places."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value
+    if isinstance(value, int):
+        return value
+    quantized = Decimal(str(value)).quantize(_SPEC_QUANTUM, rounding=ROUND_HALF_UP)
+    return float(quantized)
+
+
 def convert_value(
     value: float,
     source_unit: str,
@@ -85,11 +99,11 @@ def convert_value(
     if target == "DEG F":
         if source not in {"c", "°c", "deg c", "degc"}:
             raise ValueError("DEG F requires an absolute Celsius source.")
-        return value * 1.8 + 32.0
+        return round_numeric_spec(value * 1.8 + 32.0)
     if target == "DELTA F":
         if source not in {"delta c", "delta °c", "deg c delta", "c delta"}:
             raise ValueError("DELTA F requires an explicit temperature-difference source.")
-        return value * 1.8
+        return round_numeric_spec(value * 1.8)
     if target == "MMBTU/H":
         source_pint = UNIT_ALIASES.get(source)
         if source_pint not in {"kilowatt", "megawatt"}:
@@ -97,7 +111,7 @@ def convert_value(
         if context.get("quantity_kind") != "thermal_duty":
             raise ValueError("MMBTU/H conversion requires quantity_kind=thermal_duty.")
         watts = (value * ureg(source_pint)).to("watt").magnitude
-        return float(watts / 293071.0701722222)
+        return round_numeric_spec(float(watts / 293071.0701722222))
     if target == "TONS-REF":
         source_pint = UNIT_ALIASES.get(source)
         if source_pint not in {"kilowatt", "megawatt"}:
@@ -107,7 +121,7 @@ def convert_value(
                 "TONS-REF conversion requires quantity_kind=refrigeration_capacity."
             )
         kilowatts = (value * ureg(source_pint)).to("kilowatt").magnitude
-        return float(kilowatts / 3.5168528420667)
+        return round_numeric_spec(float(kilowatts / 3.5168528420667))
     if target == "CFM" and source in {"nm3/h", "nm3/hr"}:
         raise ValueError(
             "Normalized gas flow cannot become CFM without explicit base temperature, "
@@ -128,7 +142,9 @@ def convert_value(
     if not source_pint or not target_pint:
         raise ValueError(f"Unsupported conversion: {source_unit!r} to {target_unit!r}")
     try:
-        return float((value * ureg(source_pint)).to(target_pint).magnitude)
+        return round_numeric_spec(
+            float((value * ureg(source_pint)).to(target_pint).magnitude)
+        )
     except pint.errors.PintError as exc:
         raise ValueError(
             f"Dimensionally invalid conversion: {source_unit!r} to {target_unit!r}"

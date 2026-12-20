@@ -105,8 +105,8 @@ def test_pump_head_maps_to_feet() -> None:
     by_label = {item["nearby_label"]: item for item in mapped["field_mappings"]}
     assert by_label["Item Description"]["value"] == "Main Crude Export Pump A"
     assert by_label["Parent Area"]["value"] == "Pumps"
-    assert by_label["Fluid head"]["value"] == pytest.approx(1558.39895, rel=1e-6)
-    assert by_label["Driver power"]["value"] == pytest.approx(1542.1754, rel=1e-5)
+    assert by_label["Fluid head"]["value"] == pytest.approx(1558.399, abs=1e-9)
+    assert by_label["Driver power"]["value"] == pytest.approx(1542.175, abs=1e-9)
     statuses = {item["spec"]: item["status"] for item in mapped["spec_status"]}
     assert statuses["head"] == "mapped"
     assert statuses["pressure_outlet"] == "no-target"
@@ -180,7 +180,7 @@ def test_rule_engine_rejects_overlong_description_and_invalid_dropdown() -> None
 
 
 def test_gallon_conversion() -> None:
-    assert convert_value(1, "m3", "GALLONS") == pytest.approx(264.172052358, rel=1e-9)
+    assert convert_value(1, "m3", "GALLONS") == pytest.approx(264.172, abs=1e-9)
 
 
 def test_populator_enforces_description_parent_area_and_head(tmp_path: Path) -> None:
@@ -300,7 +300,7 @@ def test_populator_enforces_description_parent_area_and_head(tmp_path: Path) -> 
     assert populated["DCP API 610"]["C11"].value == "Main Crude Export Pump A"
     assert len(populated["DCP API 610"]["C11"].value) <= 25
     assert populated["DCP API 610"]["E11"].value == "Pumps"
-    assert populated["DCP API 610"]["U11"].value == pytest.approx(1558.39895)
+    assert populated["DCP API 610"]["U11"].value == pytest.approx(1558.399, abs=1e-9)
     assert populated["DCP API 610"]["B11"].value == "NEW"
     assert [populated["DCP API 610"].cell(row, 2).value for row in range(12, 15)] == [
         "IGNORE",

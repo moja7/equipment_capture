@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from .conversions import convert_value
+from .conversions import convert_value, round_numeric_spec
 from .descriptions import shorten_item_description
 
 MATERIAL_ALIASES = {
@@ -68,7 +68,7 @@ def _convert(
     value: float, source_unit: str, target_unit: str | None, context: dict[str, Any]
 ) -> tuple[Any, dict[str, Any]]:
     if not target_unit:
-        return value, {
+        return round_numeric_spec(value), {
             "source_value": value,
             "source_unit": source_unit,
             "target_unit": None,
@@ -140,7 +140,7 @@ def map_instance_specs(
                 "target_cell": cell,
                 "slot_name": field["slot_name"],
                 "nearby_label": field["nearby_label"],
-                "value": value,
+                "value": round_numeric_spec(value),
                 "expected_unit": field.get("expected_unit"),
                 "required": bool(field.get("required")),
                 "provenance": provenance,
@@ -152,7 +152,7 @@ def map_instance_specs(
                 "status": "mapped",
                 "target_cell": cell,
                 "nearby_label": field["nearby_label"],
-                "value": value,
+                "value": round_numeric_spec(value),
                 "provenance": provenance,
                 "evidence": evidence,
             }

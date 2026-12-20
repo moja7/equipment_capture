@@ -14,6 +14,7 @@ from typing import Any
 from openpyxl import load_workbook
 
 from .areas import REQUESTED_AREAS, populate_requested_areas
+from .conversions import round_numeric_spec
 from .row_expander import clear_record_column_a_hyperlinks, expand_workbook_copy
 from .template_rules import validate_written_value
 from .workbook_filter import sha256_file
@@ -161,7 +162,8 @@ def populate_reviewed_plan(
                         f"Refusing to replace formula {sheet_name}!{cell.coordinate}."
                     )
                 old_value = cell.value
-                cell.value = mapping["value"]
+                written = round_numeric_spec(mapping["value"])
+                cell.value = written
                 record = {
                     "sheet": sheet_name,
                     "cell": cell.coordinate,
@@ -170,7 +172,7 @@ def populate_reviewed_plan(
                     "slot_name": mapping["slot_name"],
                     "nearby_label": mapping["nearby_label"],
                     "old_value": old_value,
-                    "new_value": mapping["value"],
+                    "new_value": written,
                     "expected_unit": mapping["expected_unit"],
                     "provenance": mapping["provenance"],
                     "evidence": evidence,
@@ -181,12 +183,13 @@ def populate_reviewed_plan(
                     conversions.append(record)
 
             for mapping in equipment["field_mappings"]:
+                written = round_numeric_spec(mapping["value"])
                 rule_violations.extend(
                     validate_written_value(
                         workbook,
                         sheet_name,
                         mapping["target_cell"],
-                        mapping["value"],
+                        written,
                     )
                 )
 

@@ -5,7 +5,7 @@ import pytest
 from openpyxl import Workbook
 from openpyxl.styles import Border, Side
 
-from core.conversions import convert_value
+from core.conversions import convert_value, round_numeric_spec
 from core.sow_pipeline import (
     _classification_overrides,
     _deterministic_classification,
@@ -17,25 +17,25 @@ from core.template_schema import derive_template_schema
 @pytest.mark.parametrize(
     ("value", "source", "target", "context", "expected"),
     [
-        (1, "kW", "HP", {"quantity_kind": "motor_power"}, 1.3410220896),
-        (1, "MW", "HP", {"quantity_kind": "shaft_power"}, 1341.0220896),
-        (1, "m", "FEET", {}, 3.280839895),
-        (1, "m", "INCHES", {}, 39.37007874),
-        (1000, "mm", "FEET", {}, 3.280839895),
-        (100, "cm", "INCHES", {}, 39.37007874),
-        (1, "m3/h", "GPM", {}, 4.402867539),
-        (1, "L/s", "GPM", {}, 15.850323141),
-        (1, "L/min", "GPM", {}, 0.264172052),
-        (1, "m3/h", "CFM", {"flow_basis": "actual"}, 0.588577779),
-        (1, "barg", "PSIG", {"pressure_basis": "gauge"}, 14.503773773),
-        (100, "kPa", "PSIG", {"pressure_basis": "gauge"}, 14.503773773),
-        (1, "MPa", "PSIG", {"pressure_basis": "gauge"}, 145.03773773),
+        (1, "kW", "HP", {"quantity_kind": "motor_power"}, 1.341),
+        (1, "MW", "HP", {"quantity_kind": "shaft_power"}, 1341.022),
+        (1, "m", "FEET", {}, 3.281),
+        (1, "m", "INCHES", {}, 39.370),
+        (1000, "mm", "FEET", {}, 3.281),
+        (100, "cm", "INCHES", {}, 39.370),
+        (1, "m3/h", "GPM", {}, 4.403),
+        (1, "L/s", "GPM", {}, 15.850),
+        (1, "L/min", "GPM", {}, 0.264),
+        (1, "m3/h", "CFM", {"flow_basis": "actual"}, 0.589),
+        (1, "barg", "PSIG", {"pressure_basis": "gauge"}, 14.504),
+        (100, "kPa", "PSIG", {"pressure_basis": "gauge"}, 14.504),
+        (1, "MPa", "PSIG", {"pressure_basis": "gauge"}, 145.038),
         (0, "C", "DEG F", {}, 32.0),
         (100, "C", "DEG F", {}, 212.0),
         (10, "delta C", "DELTA F", {}, 18.0),
-        (1, "m2", "SF", {}, 10.763910417),
-        (1, "m3", "CF", {}, 35.314666721),
-        (1, "MW", "MMBTU/H", {"quantity_kind": "thermal_duty"}, 3.412141633),
+        (1, "m2", "SF", {}, 10.764),
+        (1, "m3", "CF", {}, 35.315),
+        (1, "MW", "MMBTU/H", {"quantity_kind": "thermal_duty"}, 3.412),
         (
             3.5168528420667,
             "kW",
@@ -44,8 +44,8 @@ from core.template_schema import derive_template_schema
             1.0,
         ),
         (1, "MVA", "KVA", {}, 1000.0),
-        (1, "kg", "LB", {}, 2.204622622),
-        (1, "t", "SHORT TON", {}, 1.102311311),
+        (1, "kg", "LB", {}, 2.205),
+        (1, "t", "SHORT TON", {}, 1.102),
     ],
 )
 def test_conversion_equations(
@@ -55,9 +55,19 @@ def test_conversion_equations(
     context: dict[str, str],
     expected: float,
 ) -> None:
-    assert convert_value(value, source, target, context=context) == pytest.approx(
-        expected, rel=1e-9, abs=1e-9
-    )
+    result = convert_value(value, source, target, context=context)
+    assert result == pytest.approx(expected, abs=1e-9)
+    assert result == round_numeric_spec(result)
+
+
+def test_round_numeric_spec_caps_at_three_decimals() -> None:
+    assert round_numeric_spec(1.2345) == 1.235
+    assert round_numeric_spec(1.2344) == 1.234
+    assert round_numeric_spec(264.172052358) == 264.172
+    assert round_numeric_spec(18.0) == 18.0
+    assert round_numeric_spec(10) == 10
+    assert round_numeric_spec("CS") == "CS"
+    assert round_numeric_spec(None) is None
 
 
 def test_contextual_conversions_refuse_unsafe_assumptions() -> None:
