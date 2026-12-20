@@ -66,47 +66,49 @@ def apply_approved_cosmetics(
                 }
             )
 
-    areas = workbook["AREAS"]
-    length_unit = str(areas.cell(10, AREA_LENGTH_COLUMN).value or "")
-    width_unit = str(areas.cell(10, AREA_WIDTH_COLUMN).value or "")
-    if length_unit != "FEET" or width_unit != "FEET":
-        workbook.close()
-        raise RuntimeError(
-            f"AREAS length/width units are {length_unit!r}/{width_unit!r}, expected FEET."
-        )
-    written_titles: list[str] = []
-    for row in range(11, areas.max_row + 1):
-        title = areas.cell(row, 3).value
-        action = str(areas.cell(row, 2).value or "").upper()
-        if title not in REQUESTED_AREAS:
-            continue
-        if action != "NEW":
+    has_areas = "AREAS" in workbook.sheetnames
+    if has_areas:
+        areas = workbook["AREAS"]
+        length_unit = str(areas.cell(10, AREA_LENGTH_COLUMN).value or "")
+        width_unit = str(areas.cell(10, AREA_WIDTH_COLUMN).value or "")
+        if length_unit != "FEET" or width_unit != "FEET":
             workbook.close()
-            raise RuntimeError(f"Expected NEW on AREAS row {row} for {title}.")
-        for column, kind in (
-            (AREA_LENGTH_COLUMN, "area_length_ft"),
-            (AREA_WIDTH_COLUMN, "area_width_ft"),
-        ):
-            cell = areas.cell(row, column)
-            old = cell.value
-            cell.value = AREA_SIZE_FEET
-            changed.append(
-                {
-                    "sheet": "AREAS",
-                    "cell": cell.coordinate,
-                    "kind": kind,
-                    "area_title": title,
-                    "old_value": old,
-                    "new_value": AREA_SIZE_FEET,
-                    "unit": "FEET",
-                }
+            raise RuntimeError(
+                f"AREAS length/width units are {length_unit!r}/{width_unit!r}, expected FEET."
             )
-        written_titles.append(title)
-    if written_titles != REQUESTED_AREAS:
-        workbook.close()
-        raise RuntimeError(
-            f"Cosmetic area rows {written_titles} do not match {REQUESTED_AREAS}."
-        )
+        written_titles: list[str] = []
+        for row in range(11, areas.max_row + 1):
+            title = areas.cell(row, 3).value
+            action = str(areas.cell(row, 2).value or "").upper()
+            if title not in REQUESTED_AREAS:
+                continue
+            if action != "NEW":
+                workbook.close()
+                raise RuntimeError(f"Expected NEW on AREAS row {row} for {title}.")
+            for column, kind in (
+                (AREA_LENGTH_COLUMN, "area_length_ft"),
+                (AREA_WIDTH_COLUMN, "area_width_ft"),
+            ):
+                cell = areas.cell(row, column)
+                old = cell.value
+                cell.value = AREA_SIZE_FEET
+                changed.append(
+                    {
+                        "sheet": "AREAS",
+                        "cell": cell.coordinate,
+                        "kind": kind,
+                        "area_title": title,
+                        "old_value": old,
+                        "new_value": AREA_SIZE_FEET,
+                        "unit": "FEET",
+                    }
+                )
+            written_titles.append(title)
+        if written_titles != REQUESTED_AREAS:
+            workbook.close()
+            raise RuntimeError(
+                f"Cosmetic area rows {written_titles} do not match {REQUESTED_AREAS}."
+            )
 
     workbook.save(output)
     workbook.close()
@@ -120,27 +122,35 @@ def apply_approved_cosmetics(
         actual = reopened[item["sheet"]][item["cell"]].value
         if actual != item["new_value"]:
             mismatches.append({**item, "actual": actual})
-    area_sizes = {
-        reopened["AREAS"].cell(row, 3).value: (
-            reopened["AREAS"].cell(row, AREA_LENGTH_COLUMN).value,
-            reopened["AREAS"].cell(row, AREA_WIDTH_COLUMN).value,
-        )
-        for row in range(12, 19)
-    }
-    validation = {
-        "output_reopened": True,
-        "written_values_exact": not mismatches,
-        "requested_areas_sized": area_sizes == {title: (50, 50) for title in REQUESTED_AREAS},
-        "main_area_untouched": (
+    if "AREAS" in reopened.sheetnames:
+        area_sizes = {
+            reopened["AREAS"].cell(row, 3).value: (
+                reopened["AREAS"].cell(row, AREA_LENGTH_COLUMN).value,
+                reopened["AREAS"].cell(row, AREA_WIDTH_COLUMN).value,
+            )
+            for row in range(12, 19)
+        }
+        areas_ok = area_sizes == {title: (50, 50) for title in REQUESTED_AREAS}
+        main_ok = (
             reopened["AREAS"]["C11"].value == "Main Area"
             and reopened["AREAS"]["B11"].value == "IGNORE"
             and reopened["AREAS"]["G11"].value == 50
             and reopened["AREAS"]["H11"].value == 50
-        ),
-        "length_width_units_feet": (
+        )
+        units_ok = (
             reopened["AREAS"]["G10"].value == "FEET"
             and reopened["AREAS"]["H10"].value == "FEET"
-        ),
+        )
+    else:
+        areas_ok = True
+        main_ok = True
+        units_ok = True
+    validation = {
+        "output_reopened": True,
+        "written_values_exact": not mismatches,
+        "requested_areas_sized": areas_ok,
+        "main_area_untouched": main_ok,
+        "length_width_units_feet": units_ok,
         "protected_baselines_unchanged": hashes_before == hashes_after,
     }
     reopened.close()

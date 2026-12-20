@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import uuid
 from pathlib import Path
 from typing import Any
 
 from .conversions import conversion_catalog
+from .cosmetics import apply_approved_cosmetics
 from .handoff_reporter import write_handoff_package
 from .populator import populate_reviewed_plan
 from .sow_pipeline import build_dry_run_plan, write_ai_run_summary
@@ -21,8 +23,61 @@ ALLOWED_RTF_SUFFIXES = {".rtf"}
 ALLOWED_JSON_SUFFIXES = {".json"}
 
 
+BUNDLED_TEMPLATE = (
+    Path(__file__).resolve().parents[1]
+    / "app"
+    / "baselines"
+    / "filtered-imp-exp-sheet-v3.xlsx"
+)
+OUTPUTS_TEMPLATE = (
+    Path(__file__).resolve().parents[1]
+    / "outputs"
+    / "filtered imp-exp sheet v3.xlsx"
+)
+BUNDLED_OVERRIDES = (
+    Path(__file__).resolve().parents[1]
+    / "app"
+    / "baselines"
+    / "classification_overrides_v2.json"
+)
+OUTPUTS_OVERRIDES = (
+    Path(__file__).resolve().parents[1]
+    / "outputs"
+    / "classification_overrides_v2.json"
+)
+
+
 def jobs_root() -> Path:
     return Path(os.getenv("JOBS_DIR") or "/tmp/sow-mapper-jobs").resolve()
+
+
+def default_template_path() -> Path:
+    override = os.getenv("DEFAULT_TEMPLATE_PATH")
+    if override:
+        path = Path(override)
+        if not path.is_file():
+            raise FileNotFoundError(f"DEFAULT_TEMPLATE_PATH is not a file: {path}")
+        return path.resolve()
+    for candidate in (BUNDLED_TEMPLATE, OUTPUTS_TEMPLATE):
+        if candidate.is_file():
+            return candidate.resolve()
+    raise FileNotFoundError(
+        "Default filtered v3 template is missing. Expected "
+        f"{BUNDLED_TEMPLATE}."
+    )
+
+
+def default_overrides_path() -> Path | None:
+    override = os.getenv("DEFAULT_OVERRIDES_PATH")
+    if override:
+        path = Path(override)
+        if not path.is_file():
+            raise FileNotFoundError(f"DEFAULT_OVERRIDES_PATH is not a file: {path}")
+        return path.resolve()
+    for candidate in (BUNDLED_OVERRIDES, OUTPUTS_OVERRIDES):
+        if candidate.is_file():
+            return candidate.resolve()
+    return None
 
 
 def _save_upload(target: Path, data: bytes, allowed: set[str]) -> Path:
@@ -40,8 +95,8 @@ def run_mapping_job(
     *,
     sow_bytes: bytes,
     sow_name: str,
-    workbook_bytes: bytes,
-    workbook_name: str,
+    workbook_bytes: bytes | None = None,
+    workbook_name: str | None = None,
     selections_bytes: bytes | None = None,
     selections_name: str | None = None,
     overrides_bytes: bytes | None = None,
@@ -58,11 +113,19 @@ def run_mapping_job(
         sow_bytes,
         ALLOWED_SOW_SUFFIXES,
     )
-    source_path = _save_upload(
-        job_dir / f"template{Path(workbook_name).suffix.lower() or '.xlsx'}",
-        workbook_bytes,
-        ALLOWED_WORKBOOK_SUFFIXES,
-    )
+    if workbook_bytes:
+        source_path = _save_upload(
+            job_dir
+            / f"template{Path(workbook_name or 'template.xlsx').suffix.lower() or '.xlsx'}",
+            workbook_bytes,
+            ALLOWED_WORKBOOK_SUFFIXES,
+        )
+        template_source = "upload"
+    else:
+        baseline = default_template_path()
+        source_path = job_dir / "template.xlsx"
+        shutil.copy2(baseline, source_path)
+        template_source = str(baseline)
     selections_path = None
     if selections_bytes:
         selections_path = _save_upload(
@@ -71,18 +134,27 @@ def run_mapping_job(
             ALLOWED_RTF_SUFFIXES,
         )
     overrides_path = None
+    skip_missing_override_tags = False
     if overrides_bytes:
         overrides_path = _save_upload(
             job_dir / f"overrides{Path(overrides_name or 'overrides.json').suffix.lower()}",
             overrides_bytes,
             ALLOWED_JSON_SUFFIXES,
         )
+    else:
+        bundled = default_overrides_path()
+        if bundled is not None:
+            overrides_path = job_dir / "classification_overrides_v2.json"
+            shutil.copy2(bundled, overrides_path)
+            skip_missing_override_tags = True
 
     schema_path = job_dir / "template_schema.json"
     catalog_path = job_dir / "conversion_catalog.json"
     plan_path = job_dir / "sow_dry_run_plan.json"
     summary_path = job_dir / "ai_run_summary.json"
     report_path = job_dir / "write_report.json"
+    cosmetics_report_path = job_dir / "cosmetics_report.json"
+    populated_raw = job_dir / "populated-raw.xlsx"
     output_workbook = job_dir / "populated.xlsx"
     handoff_dir = job_dir / "handoff"
 
@@ -95,6 +167,7 @@ def run_mapping_job(
         provider=provider,
         model=model,
         classification_overrides_path=overrides_path,
+        skip_missing_override_tags=skip_missing_override_tags,
     )
     write_ai_run_summary(plan, summary_path)
 
@@ -108,10 +181,15 @@ def run_mapping_job(
         try:
             populate_reviewed_plan(
                 source_path,
-                output_workbook,
+                populated_raw,
                 plan_path,
                 schema_path,
                 report_path,
+            )
+            apply_approved_cosmetics(
+                populated_raw,
+                output_workbook,
+                cosmetics_report_path,
             )
             workbook_written = True
             write_report_path = report_path
@@ -128,6 +206,14 @@ def run_mapping_job(
         "model": plan["ai"]["model"],
         "counts": plan["counts"],
         "workbook_written": workbook_written,
+        "template_source": template_source,
+        "overrides_source": str(overrides_path) if overrides_path else None,
+        "cosmetics": {
+            "project_name": "Project 1",
+            "scenario_name": "Scenario 1",
+            "area_size_ft": 50,
+            "applied": workbook_written,
+        },
         "populate_error": populate_error,
         "files": {
             "workbook": "populated.xlsx" if workbook_written else None,

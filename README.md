@@ -13,7 +13,7 @@ Turn a tagged equipment scope of work into a populated import workbook, plus a m
 
 ## What this tool does
 
-- Reads a `.docx` SOW and an equipment template `.xlsx`.
+- Reads a `.docx` SOW and maps it onto the bundled filtered v3 equipment template.
 - Maps tagged equipment onto the matching template rows.
 - Converts units with recorded provenance (for example m → ft, m³/h → gpm).
 - Leaves unsupported or missing values blank.
@@ -22,7 +22,7 @@ Turn a tagged equipment scope of work into a populated import workbook, plus a m
 
 ## Workflow
 
-1. **SOW** — upload the scope `.docx` (and the template `.xlsx`).
+1. **SOW** — upload the scope `.docx`. The filtered v3 template is used automatically.
 2. **Mapped Excel** — the tool classifies each tag, converts units, expands rows if needed, and writes a new workbook. The source file is never overwritten.
 3. **RFI email / ledger** — download:
    - missing-specs email (one table: Equipment | missing spec)
@@ -45,7 +45,7 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 - App: http://127.0.0.1:8000
 - Health: http://127.0.0.1:8000/health
-- Upload SOW + template → Run mapping → download xlsx, email, review
+- Upload SOW → Run mapping → download xlsx, email, review
 
 Same image Cloud Run uses:
 
@@ -76,7 +76,7 @@ Default model: Grok `grok-4`. Override with `GROK_MODEL`. Anthropic and Gemini s
 
 | File | What it is |
 | --- | --- |
-| `populated.xlsx` | Mapped workbook; source template unchanged |
+| `populated.xlsx` | Mapped workbook with Project 1, Scenario 1, and 50×50 ft areas; source template unchanged |
 | `missing_specs_email.txt` | Paste-ready RFI: one row per equipment, combined gaps |
 | `conversion_assumption_review.docx` | Unit conversions and assumptions for review |
 | `sow_dry_run_plan.json` | Full mapping plan (audit) |

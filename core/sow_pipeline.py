@@ -385,6 +385,8 @@ def _classification_overrides(
     path: Path | None,
     instances: list[dict[str, Any]],
     allowed_sheets: set[str],
+    *,
+    skip_missing_tags: bool = False,
 ) -> dict[str, dict[str, Any]]:
     if path is None:
         return {}
@@ -397,6 +399,8 @@ def _classification_overrides(
         if tag in result:
             raise ValueError(f"Duplicate classification override for {tag}.")
         if tag not in instance_by_tag:
+            if skip_missing_tags:
+                continue
             raise ValueError(f"Classification override references unknown tag {tag}.")
         if target_sheet not in allowed_sheets:
             raise ValueError(
@@ -429,6 +433,7 @@ def build_dry_run_plan(
     provider: str | None = None,
     model: str | None = None,
     classification_overrides_path: Path | None = None,
+    skip_missing_override_tags: bool = False,
 ) -> dict[str, Any]:
     schema = json.loads(template_schema_path.read_text(encoding="utf-8"))
     sheet_schema = {item["sheet"]: item for item in schema["sheets"]}
@@ -438,7 +443,10 @@ def build_dry_run_plan(
     }
     instances = extract_equipment_instances(docx_path)
     overrides = _classification_overrides(
-        classification_overrides_path, instances, set(sheet_schema)
+        classification_overrides_path,
+        instances,
+        set(sheet_schema),
+        skip_missing_tags=skip_missing_override_tags,
     )
     ai_config = provider_config(provider, model)
     ai_available = provider_is_configured(ai_config)

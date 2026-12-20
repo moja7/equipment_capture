@@ -1,0 +1,44 @@
+{
+  "override_version": 1,
+  "generated_at": "2026-12-20T15:48:11+03:00",
+  "baseline_workbook": "/Users/moja/Desktop/Equip Capt/sow_mapper_sandbox/outputs/filtered imp-exp sheet v2.xlsx",
+  "baseline_sha256": "b274f3caa286b3b4db18d22147fa688590dbde9147ec90fac2a22571e64c8ac7",
+  "approval": "explicit_user_approval",
+  "overrides": [
+    {
+      "tag": "P-104A",
+      "target_sheet": "EP  RECIP MOTR",
+      "reviewed_proxy": false,
+      "rationale": "User approved the original ACCE motor-driven reciprocating positive-displacement plunger model; duplex/API 674 remain explicit descriptive evidence.",
+      "evidence_quote": "P-104A | Desalter Wash Water Booster Pump A | Duplex Reciprocating Plunger API 674 | 42.0 | 1.8 / 12.5 | 112.0 | 22 | Duplex 2205 / Super Duplex 2507"
+    },
+    {
+      "tag": "P-104B",
+      "target_sheet": "EP  RECIP MOTR",
+      "reviewed_proxy": false,
+      "rationale": "User approved the original ACCE motor-driven reciprocating positive-displacement plunger model; duplex/API 674 remain explicit descriptive evidence.",
+      "evidence_quote": "P-104B | Desalter Wash Water Booster Pump B | Duplex Reciprocating Plunger API 674 | 42.0 | 1.8 / 12.5 | 112.0 | 22 | Duplex 2205 / Super Duplex 2507"
+    },
+    {
+      "tag": "P-105A",
+      "target_sheet": "EP  ROTARY",
+      "reviewed_proxy": true,
+      "rationale": "User explicitly approved the original ACCE rotary sliding-vane model as a reviewed proxy for the rotary-screw positive-displacement pump.",
+      "evidence_quote": "P-105A | Closed Drain & Slop Oil Transfer Pump | Positive Displacement Rotary Screw | 35.0 | 0.2 / 8.5 | 94.0 | 18.5 | Carbon Steel / Nitride Hardened Steel"
+    },
+    {
+      "tag": "C-101",
+      "target_sheet": "DTW TRAYED",
+      "reviewed_proxy": false,
+      "rationale": "User approved the dedicated original ACCE trayed-tower model, matching the 24-tray fractionation column evidence.",
+      "evidence_quote": "C-101 | Crude Oil Stabilizer Fractionation Column | Vertical Trayed Process Tower (24 Trays) | 28.50 | 3.40 | 6.0 | SA-516 Gr.70N + SS 316L Clad Top Section"
+    },
+    {
+      "tag": "C-201",
+      "target_sheet": "DTW PACKED",
+      "reviewed_proxy": false,
+      "rationale": "User approved the dedicated original ACCE packed-tower model as primary; the additional trays remain a documented model limitation.",
+      "evidence_quote": "C-201 | TEG Gas Dehydration Contactor Tower | Vertical Packed & Trayed Tower | 19.80 | 2.60 | 36.0 | SA-516 Gr.70N + SS 316L Structured Packing"
+    }
+  ]
+}

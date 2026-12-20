@@ -64,20 +64,12 @@
 <body>
   <main>
     <h1>SOW Mapper</h1>
-    <p class="lead">Upload a scope of work and an equipment template. Download the populated workbook, missing-specs email, and conversion review.</p>
+    <p class="lead">Upload a scope of work. Mapping uses the bundled filtered v3 equipment template. Download the populated workbook, missing-specs email, and conversion review.</p>
     <form id="form">
       <label>Scope of work (.docx)
         <input name="sow" type="file" accept=".docx" required>
       </label>
-      <label>Equipment template (.xlsx)
-        <input name="template" type="file" accept=".xlsx,.xlsm" required>
-      </label>
-      <label>Equipment list (.rtf) <span class="hint">optional</span>
-        <input name="selections" type="file" accept=".rtf">
-      </label>
-      <label>Classification overrides (.json) <span class="hint">optional</span>
-        <input name="overrides" type="file" accept=".json">
-      </label>
+      <p class="hint">Template: filtered v3 baseline (bundled). You do not need to upload it.</p>
       <button type="submit">Run mapping</button>
     </form>
     <section class="result" id="result"></section>

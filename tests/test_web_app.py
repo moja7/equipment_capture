@@ -1,14 +1,15 @@
+import json
 from pathlib import Path
 
 import pytest
 from docx import Document
 from fastapi.testclient import TestClient
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from app.main import app
-from core.job_runner import run_mapping_job
+from core.job_runner import default_overrides_path, default_template_path, run_mapping_job
 
 
 def _write_sow(path: Path) -> None:
@@ -43,6 +44,8 @@ def _write_template(path: Path) -> None:
     workbook = Workbook()
     worksheet = workbook.active
     worksheet.title = "DCP API 610"
+    worksheet["A2"] = "Project: Test Project"
+    worksheet["A3"] = "Scenario: Test Scenario"
     worksheet["B5"] = "Action"
     worksheet["B6"] = "Action"
     worksheet["C5"] = "CpItemDescription"
@@ -85,8 +88,21 @@ def test_health_reports_grok_without_secrets(monkeypatch: pytest.MonkeyPatch) ->
     body = response.json()
     assert body["ok"] is True
     assert body["provider"] == "grok"
+    assert body.get("default_template")
     assert "sk-ant-" not in response.text
     assert "xai-" not in response.text
+
+
+def test_default_template_is_bundled_filtered_v3() -> None:
+    path = default_template_path()
+    assert path.is_file()
+    assert path.name == "filtered-imp-exp-sheet-v3.xlsx"
+
+
+def test_default_overrides_are_v2_reviewed_pack() -> None:
+    path = default_overrides_path()
+    assert path is not None and path.is_file()
+    assert path.name == "classification_overrides_v2.json"
 
 
 def test_index_serves_upload_form() -> None:
@@ -95,7 +111,8 @@ def test_index_serves_upload_form() -> None:
     assert response.status_code == 200
     assert "SOW Mapper" in response.text
     assert 'name="sow"' in response.text
-    assert 'name="template"' in response.text
+    assert "filtered v3" in response.text
+    assert 'name="template"' not in response.text
 
 
 def test_job_runner_and_api_emit_handoff(
@@ -112,7 +129,26 @@ def test_job_runner_and_api_emit_handoff(
     )
     assert result["counts"]["equipment_instances"] == 1
     assert result["counts"]["classified"] == 1
+    assert result["workbook_written"] is True
+    assert result["cosmetics"] == {
+        "project_name": "Project 1",
+        "scenario_name": "Scenario 1",
+        "area_size_ft": 50,
+        "applied": True,
+    }
     job_dir = Path(tmp_path / "jobs" / result["id"])
+    populated = load_workbook(job_dir / "populated.xlsx")
+    assert populated["DCP API 610"]["A2"].value == "Project: Project 1"
+    assert populated["DCP API 610"]["A3"].value == "Scenario: Scenario 1"
+    populated.close()
+    assert (job_dir / "populated-raw.xlsx").is_file()
+    cosmetics_report = json.loads(
+        (job_dir / "cosmetics_report.json").read_text(encoding="utf-8")
+    )
+    assert cosmetics_report["project_name"] == "Project 1"
+    assert cosmetics_report["scenario_name"] == "Scenario 1"
+    assert cosmetics_report["area_size_ft"] == {"length": 50, "width": 50}
+    assert cosmetics_report["integrity_checks"]["all_checks_passed"]
     email = (job_dir / "handoff" / "missing_specs_email.txt").read_text(encoding="utf-8")
     assert "Missing specs" in email
     assert "sk-ant-" not in email
@@ -120,21 +156,18 @@ def test_job_runner_and_api_emit_handoff(
     assert (job_dir / "handoff" / "conversion_assumption_review.docx").is_file()
     assert (job_dir / "sow_dry_run_plan.json").is_file()
 
+    monkeypatch.setenv("DEFAULT_TEMPLATE_PATH", str(template))
     client = TestClient(app)
-    with sow.open("rb") as sow_file, template.open("rb") as template_file:
+    with sow.open("rb") as sow_file:
         response = client.post(
             "/api/jobs",
             files={
                 "sow": ("sow.docx", sow_file, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
-                "template": (
-                    "template.xlsx",
-                    template_file,
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                ),
             },
         )
     assert response.status_code == 200
     payload = response.json()
+    assert "filtered-imp-exp-sheet-v3.xlsx" in payload.get("template_source", "") or payload.get("template_source") == str(template.resolve())
     email_name = payload["files"]["email"]
     download = client.get(f"/api/jobs/{payload['id']}/files/{email_name}")
     assert download.status_code == 200
@@ -157,7 +190,6 @@ def test_rejects_non_docx_sow(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
         "/api/jobs",
         files={
             "sow": ("sow.txt", b"not a sow", "text/plain"),
-            "template": ("template.xlsx", b"not xlsx", "application/octet-stream"),
         },
     )
     assert response.status_code == 400
