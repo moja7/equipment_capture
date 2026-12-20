@@ -14,7 +14,7 @@ from typing import Any
 from openpyxl import load_workbook
 
 from .areas import REQUESTED_AREAS, populate_requested_areas
-from .row_expander import expand_workbook_copy
+from .row_expander import clear_record_column_a_hyperlinks, expand_workbook_copy
 from .template_rules import validate_written_value
 from .workbook_filter import sha256_file
 
@@ -328,21 +328,9 @@ def populate_reviewed_plan(
             raise RuntimeError(f"Populated workbook validation failed: {validation}")
 
         repaired = load_workbook(staging, data_only=False, keep_links=True)
-        if "AREAS" in repaired.sheetnames:
-            areas = repaired["AREAS"]
-            last_row = next(
-                row
-                for row in range(1, areas.max_row + 1)
-                if areas.cell(row, 1).value == "LAST ROW"
-            )
-            for row in range(11, last_row):
-                cell = areas.cell(row, 1)
-                if cell.value not in (None, "") or (
-                    cell.hyperlink and cell.hyperlink.location
-                ):
-                    cell.value = None
-                    cell.hyperlink = None
-            repaired.save(staging)
+        for sheet_name in repaired.sheetnames:
+            clear_record_column_a_hyperlinks(repaired[sheet_name])
+        repaired.save(staging)
         repaired.close()
         os.replace(staging, output)
 
