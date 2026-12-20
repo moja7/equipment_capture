@@ -1,0 +1,42 @@
+substitutions:
+  _SERVICE: sow-mapper
+  _REGION: us-central1
+  _MEMORY: 2Gi
+  _TIMEOUT: "540s"
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_IMAGE}
+      - .
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_IMAGE}
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image
+      - ${_IMAGE}
+      - --region
+      - ${_REGION}
+      - --allow-unauthenticated
+      - --memory
+      - ${_MEMORY}
+      - --timeout
+      - ${_TIMEOUT}
+      - --cpu
+      - "1"
+      - --set-env-vars
+      - AI_PROVIDER=grok,GROK_MODEL=grok-4
+
+images:
+  - ${_IMAGE}
+
+options:
+  logging: CLOUD_LOGGING_ONLY

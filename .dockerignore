@@ -1,0 +1,21 @@
+.venv
+.env
+.env.*
+!.env.example
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.DS_Store
+outputs
+jobs
+samples
+*.pyc
+*API key*
+*API_KEY*
+.git
+.github
+cloudbuild.yaml
+deploy
+tests
+*.md

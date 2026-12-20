@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SOW Mapper</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1b1f24;
+      --muted: #5c6570;
+      --line: #d7dce2;
+      --paper: #f6f4ef;
+      --card: #ffffff;
+      --accent: #0f4c5c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 16px/1.45 "Source Sans 3", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 40px 20px 80px;
+    }
+    h1 { font-size: 1.8rem; margin: 0 0 8px; }
+    p.lead { color: var(--muted); margin: 0 0 28px; }
+    form, .result {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 22px;
+    }
+    label { display: block; font-weight: 600; margin: 14px 0 6px; }
+    input[type=file], select {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+    button {
+      margin-top: 22px;
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    .hint { color: var(--muted); font-size: 0.92rem; font-weight: 400; }
+    .result { margin-top: 24px; display: none; }
+    .result.visible { display: block; }
+    .error { color: #8b1e1e; }
+    a { color: var(--accent); }
+    ul { padding-left: 18px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>SOW Mapper</h1>
+    <p class="lead">Upload a scope of work and an equipment template. Download the populated workbook, missing-specs email, and conversion review.</p>
+    <form id="form">
+      <label>Scope of work (.docx)
+        <input name="sow" type="file" accept=".docx" required>
+      </label>
+      <label>Equipment template (.xlsx)
+        <input name="template" type="file" accept=".xlsx,.xlsm" required>
+      </label>
+      <label>Equipment list (.rtf) <span class="hint">optional</span>
+        <input name="selections" type="file" accept=".rtf">
+      </label>
+      <label>Classification overrides (.json) <span class="hint">optional</span>
+        <input name="overrides" type="file" accept=".json">
+      </label>
+      <button type="submit">Run mapping</button>
+    </form>
+    <section class="result" id="result"></section>
+  </main>
+  <script>
+    const form = document.getElementById("form");
+    const result = document.getElementById("result");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = form.querySelector("button");
+      button.disabled = true;
+      result.className = "result visible";
+      result.innerHTML = "<p>Running mapping…</p>";
+      try {
+        const response = await fetch("/api/jobs", { method: "POST", body: new FormData(form) });
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.detail || "Mapping failed");
+        }
+        const files = payload.files || {};
+        const downloads = [];
+        if (files.workbook) downloads.push(["Populated workbook", files.workbook]);
+        if (files.email) downloads.push(["Missing-specs email", files.email]);
+        if (files.review) downloads.push(["Conversion review", files.review]);
+        result.innerHTML = `
+          <p>Status: <strong>${payload.status}</strong>${payload.populate_error ? " — " + payload.populate_error : ""}</p>
+          <p>Equipment: ${payload.counts.equipment_instances}, classified: ${payload.counts.classified}</p>
+          <ul>${downloads.map(([label, name]) =>
+            `<li><a href="/api/jobs/${payload.id}/files/${name}">${label}</a></li>`
+          ).join("")}</ul>
+        `;
+      } catch (error) {
+        result.innerHTML = `<p class="error">${error.message}</p>`;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+.DS_Store
+
+# Secrets that must never be committed
+*API key*
+*API_KEY*
+*.pem
+*.p12
+
+# Inputs and generated results can contain confidential SOW data.
+samples/*
+!samples/.gitkeep
+outputs/*
+!outputs/.gitkeep
+jobs/*
+!jobs/.gitkeep
